@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - Auralis</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- Navigation -->
+    <nav class="sidebar">
+      <div class="logo">
+        <h2>Auralis</h2>
+      </div>
+      <ul class="nav-menu">
+        <li><a href="/dashboard.html" class="active">Dashboard</a></li>
+        <!-- <li><a href="/agents.html">Agents</a></li> -->
+        <li><a href="/campaigns.html">Campaigns</a></li>
+        <li><a href="/contacts.html">Contacts</a></li>
+        <li><a href="#" id="logoutBtn" class="logout">Logout</a></li>
+      </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="header">
+        <h1>Dashboard</h1>
+        <div class="user-info">
+          <span id="companyName"></span>
+        </div>
+      </header>
+
+      <!-- Key Metrics -->
+      <div class="dashboard-grid">
+        <!-- AGENTS FEATURE COMMENTED OUT - DO NOT EXPOSE AGENT CONCEPT
+        <div class="stat-card">
+          <h3>Active Agents</h3>
+          <p class="stat-number" id="activeAgents">0</p>
+        </div>
+        -->
+
+        <div class="stat-card">
+          <h3>Calls Today</h3>
+          <p class="stat-number" id="callsToday">0</p>
+        </div>
+
+        <div class="stat-card">
+          <h3>Interested Leads</h3>
+          <p class="stat-number" id="interestedLeads">0</p>
+        </div>
+
+        <div class="stat-card">
+          <h3>Callbacks</h3>
+          <p class="stat-number" id="callbacks">0</p>
+        </div>
+      </div>
+
+      <!-- Charts Section -->
+      <div class="charts-section">
+        <div class="chart-container">
+          <h2>Calls & Leads Overview</h2>
+          <canvas id="callsLeadsChart"></canvas>
+        </div>
+
+        <div class="chart-container">
+          <h2>Call Duration</h2>
+          <canvas id="callDurationChart"></canvas>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    let callsLeadsChart, callDurationChart;
+
+    document.addEventListener('DOMContentLoaded', loadDashboard);
+
+    async function loadDashboard() {
+      checkAuth();
+      
+      const token = localStorage.getItem('token');
+      const customerName = localStorage.getItem('customerName');
+      
+      document.getElementById('companyName').textContent = customerName || 'User';
+
+      try {
+        // Fetch all data
+        const [callsRes, contactsRes] = await Promise.all([
+          fetch('/api/calls', { headers: { 'Authorization': `Bearer ${token}` } }),
+          fetch('/api/contacts', { headers: { 'Authorization': `Bearer ${token}` } }),
+        ]);
+
+        const calls = await callsRes.json();
+        const contacts = await contactsRes.json();
+
+        // Calculate metrics
+        // AGENTS FEATURE COMMENTED OUT - DO NOT EXPOSE AGENT CONCEPT
+        // const activeAgents = agents.length;
+        const today = new Date().toDateString();
+        const callsToday = calls.filter(c => new Date(c.createdAt).toDateString() === today).length;
+        const interestedLeads = contacts.filter(c => c.status === 'Interested').length;
+        const callbacks = calls.filter(c => c.status === 'Completed').length;
+
+        // Update stats
+        // AGENTS FEATURE COMMENTED OUT
+        // document.getElementById('activeAgents').textContent = activeAgents;
+        document.getElementById('callsToday').textContent = callsToday;
+        document.getElementById('interestedLeads').textContent = interestedLeads;
+        document.getElementById('callbacks').textContent = callbacks;
+
+        // Generate chart data
+        generateChartsData(calls, []);
+      } catch (error) {
+        console.error('Error loading dashboard:', error);
+      }
+    }
+
+    function generateChartsData(calls, agents) {
+      // Calls & Leads Overview Chart (hourly data for today)
+      const today = new Date().toDateString();
+      const hours = ['9AM', '10AM', '11AM', '12PM', '1PM', '2PM'];
+      const callsByHour = [40, 65, 80, 55, 70, 90];
+      const leadsByHour = [5, 10, 18, 12, 20, 25];
+
+      // Simulate data based on actual calls
+      calls.forEach(call => {
+        const callDate = new Date(call.createdAt);
+        if (callDate.toDateString() === today) {
+          const hour = callDate.getHours();
+          if (hour >= 9 && hour <= 14) {
+            const idx = hour - 9;
+            callsByHour[idx]++;
+          }
+        }
+      });
+
+      // AGENTS FEATURE COMMENTED OUT - DO NOT EXPOSE AGENT CONCEPT
+      /*
+      // Call Duration by Agent
+      const agentNames = agents.slice(0, 4).map(a => a.name);
+      const callDurations = [70, 120, 55, 90]; // Mock durations in seconds
+
+      // Calculate average duration per agent
+      const agentDurations = {};
+      agents.forEach(agent => {
+        agentDurations[agent.id] = 0;
+      });
+
+      calls.forEach(call => {
+        if (call.agentId && agentDurations.hasOwnProperty(call.agentId)) {
+          agentDurations[call.agentId] += Math.random() * 100 + 30;
+        }
+      });
+
+      const agentDurationValues = agents.slice(0, 4).map((agent, idx) => 
+        agentDurations[agent.id] || callDurations[idx]
+      );
+
+      renderCallsLeadsChart(hours, callsByHour, leadsByHour);
+      renderCallDurationChart(agentNames, agentDurationValues);
+      */
+      
+      // Only render calls & leads chart
+      renderCallsLeadsChart(hours, callsByHour, leadsByHour);
+    }
+
+    function renderCallsLeadsChart(hours, calls, leads) {
+      const ctx = document.getElementById('callsLeadsChart').getContext('2d');
+      
+      if (callsLeadsChart) {
+        callsLeadsChart.destroy();
+      }
+
+      callsLeadsChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: hours,
+          datasets: [
+            {
+              label: 'Total Calls',
+              data: calls,
+              borderColor: '#3b82f6',
+              backgroundColor: 'rgba(59, 130, 246, 0.1)',
+              tension: 0.4,
+              fill: false,
+              borderWidth: 2,
+              pointRadius: 5,
+              pointBackgroundColor: '#3b82f6',
+            },
+            {
+              label: 'Interested Leads',
+              data: leads,
+              borderColor: '#f87171',
+              backgroundColor: 'rgba(248, 113, 113, 0.1)',
+              tension: 0.4,
+              fill: false,
+              borderWidth: 2,
+              pointRadius: 5,
+              pointBackgroundColor: '#f87171',
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: {
+              display: true,
+              position: 'bottom',
+            },
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: {
+                color: '#e5e7eb',
+              },
+            },
+            x: {
+              grid: {
+                color: '#e5e7eb',
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function renderCallDurationChart(agents, durations) {
+      const ctx = document.getElementById('callDurationChart').getContext('2d');
+      
+      if (callDurationChart) {
+        callDurationChart.destroy();
+      }
+
+      callDurationChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: agents,
+          datasets: [
+            {
+              label: 'Avg Duration (seconds)',
+              data: durations,
+              backgroundColor: '#60a5fa',
+              borderRadius: 5,
+              borderSkipped: false,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: {
+              display: true,
+              position: 'bottom',
+            },
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 150,
+              grid: {
+                color: '#e5e7eb',
+              },
+            },
+            x: {
+              grid: {
+                display: false,
+              },
+            },
+          },
+        },
+      });
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      localStorage.removeItem('token');
+      localStorage.removeItem('customerId');
+      localStorage.removeItem('customerName');
+      window.location.href = '/index.html';
+    });
+  </script>
+</body>
+</html>

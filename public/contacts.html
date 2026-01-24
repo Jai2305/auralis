@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contacts - Auralis</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Navigation -->
+    <nav class="sidebar">
+      <div class="logo">
+        <h2>Auralis</h2>
+      </div>
+      <ul class="nav-menu">
+        <li><a href="/dashboard.html">Dashboard</a></li>
+        <!-- <li><a href="/agents.html">Agents</a></li> -->
+        <li><a href="/campaigns.html">Campaigns</a></li>
+        <li><a href="/contacts.html" class="active">Contacts</a></li>
+        <li><a href="#" id="logoutBtn" class="logout">Logout</a></li>
+      </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="header">
+        <h1>Contacts</h1>
+        <button class="btn btn-primary" id="newContactBtn">+ Add Contact</button>
+      </header>
+
+      <!-- New Contact Modal -->
+      <div id="contactModal" class="modal">
+        <div class="modal-content">
+          <span class="close">&times;</span>
+          <h2>Add New Contact</h2>
+          <form id="contactForm">
+            <div class="form-group">
+              <label>Campaign</label>
+              <select id="contactCampaign" required>
+                <option value="">Select a campaign...</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Contact Name</label>
+              <input type="text" id="contactName" placeholder="e.g., John Smith" required>
+            </div>
+            <div class="form-group">
+              <label>Phone Number</label>
+              <input type="tel" id="contactPhone" placeholder="e.g., +1-555-0123" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Add Contact</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Search and Filter -->
+      <div class="search-section">
+        <input type="text" id="searchInput" placeholder="Search contacts..." class="search-input">
+        <select id="campaignFilter" class="filter-select">
+          <option value="">All Campaigns</option>
+        </select>
+      </div>
+
+      <!-- Contacts Table -->
+      <div class="contacts-section">
+        <table class="contacts-table" id="contactsTable">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Phone</th>
+              <th>Campaign</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="contactsList">
+            <tr><td colspan="5" class="empty-state">Loading contacts...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+  <script>
+    const modal = document.getElementById('contactModal');
+    const newContactBtn = document.getElementById('newContactBtn');
+    const closeBtn = document.querySelector('.close');
+
+    let allContacts = [];
+    let allCampaigns = [];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      checkAuth();
+      loadCampaigns();
+      loadContacts();
+
+      const params = new URLSearchParams(window.location.search);
+      const campaignId = params.get('campaignId');
+      if (campaignId) {
+        document.getElementById('contactCampaign').value = campaignId;
+      }
+    });
+
+    // Modal controls
+    newContactBtn.addEventListener('click', () => {
+      document.getElementById('contactForm').reset();
+      modal.style.display = 'block';
+    });
+
+    closeBtn.addEventListener('click', () => {
+      modal.style.display = 'none';
+    });
+
+    window.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.style.display = 'none';
+      }
+    });
+
+    async function loadCampaigns() {
+      const token = localStorage.getItem('token');
+
+      try {
+        const response = await fetch('/api/campaigns', {
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+
+        allCampaigns = await response.json();
+        const campaignSelect = document.getElementById('contactCampaign');
+        const filterSelect = document.getElementById('campaignFilter');
+
+        allCampaigns.forEach(campaign => {
+          const option1 = document.createElement('option');
+          option1.value = campaign.id;
+          option1.textContent = campaign.name;
+          campaignSelect.appendChild(option1);
+
+          const option2 = document.createElement('option');
+          option2.value = campaign.id;
+          option2.textContent = campaign.name;
+          filterSelect.appendChild(option2);
+        });
+      } catch (error) {
+        console.error('Error loading campaigns:', error);
+      }
+    }
+
+    // Create contact
+    document.getElementById('contactForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const token = localStorage.getItem('token');
+
+      const contact = {
+        campaignId: document.getElementById('contactCampaign').value,
+        name: document.getElementById('contactName').value,
+        phone: document.getElementById('contactPhone').value,
+      };
+
+      try {
+        const response = await fetch('/api/contacts', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify(contact),
+        });
+
+        if (response.ok) {
+          modal.style.display = 'none';
+          loadContacts();
+        }
+      } catch (error) {
+        console.error('Error creating contact:', error);
+      }
+    });
+
+    async function loadContacts() {
+      const token = localStorage.getItem('token');
+
+      try {
+        const response = await fetch('/api/contacts', {
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+
+        allContacts = await response.json();
+        displayContacts(allContacts);
+      } catch (error) {
+        console.error('Error loading contacts:', error);
+      }
+    }
+
+    function displayContacts(contacts) {
+      const contactsList = document.getElementById('contactsList');
+
+      if (contacts.length === 0) {
+        contactsList.innerHTML = '<tr><td colspan="5" class="empty-state">No contacts yet. Add one to get started!</td></tr>';
+      } else {
+        contactsList.innerHTML = contacts.map(contact => {
+          const campaign = allCampaigns.find(c => c.id === contact.campaignId);
+          return `
+            <tr>
+              <td><strong>${contact.name}</strong></td>
+              <td>${contact.phone}</td>
+              <td>${campaign ? campaign.name : 'Unknown'}</td>
+              <td><span class="status-badge status-${contact.status}">${contact.status}</span></td>
+              <td>
+                <button class="btn btn-small" onclick="updateStatus('${contact.id}')">Update</button>
+                <button class="btn btn-small btn-danger" onclick="deleteContact('${contact.id}')">Delete</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    // Search and filter
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      filterContacts();
+    });
+
+    document.getElementById('campaignFilter').addEventListener('change', (e) => {
+      filterContacts();
+    });
+
+    function filterContacts() {
+      const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+      const campaignFilter = document.getElementById('campaignFilter').value;
+
+      let filtered = allContacts;
+
+      if (searchTerm) {
+        filtered = filtered.filter(c => 
+          c.name.toLowerCase().includes(searchTerm) || 
+          c.phone.includes(searchTerm)
+        );
+      }
+
+      if (campaignFilter) {
+        filtered = filtered.filter(c => c.campaignId === campaignFilter);
+      }
+
+      displayContacts(filtered);
+    }
+
+    async function deleteContact(id) {
+      if (!confirm('Are you sure you want to delete this contact?')) return;
+
+      const token = localStorage.getItem('token');
+
+      try {
+        const response = await fetch(`/api/contacts/${id}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+
+        if (response.ok) {
+          loadContacts();
+        }
+      } catch (error) {
+        console.error('Error deleting contact:', error);
+      }
+    }
+
+    function updateStatus(id) {
+      const contact = allContacts.find(c => c.id === id);
+      const statuses = ['pending', 'in-progress', 'completed', 'failed'];
+      const currentIndex = statuses.indexOf(contact.status);
+      const nextStatus = statuses[(currentIndex + 1) % statuses.length];
+
+      const token = localStorage.getItem('token');
+
+      fetch(`/api/contacts/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: nextStatus }),
+      }).then(() => loadContacts()).catch(error => console.error('Error updating status:', error));
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      localStorage.removeItem('token');
+      localStorage.removeItem('customerId');
+      localStorage.removeItem('customerName');
+      window.location.href = '/index.html';
+    });
+  </script>
+</body>
+</html>

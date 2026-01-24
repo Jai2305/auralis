@@ -1,0 +1,26 @@
+{
+  "name": "auralis",
+  "version": "0.1.0",
+  "description": "Web-based voice AI campaign management platform",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "migrate": "npx prisma migrate dev",
+    "generate": "npx prisma generate"
+  },
+  "keywords": ["voice-ai", "campaigns", "vapi"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.0.3",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.0",
+    "@prisma/client": "^4.10.1"
+  },
+  "devDependencies": {
+    "prisma": "^4.10.1"
+  }
+}
